@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" style="background:transparent;color-scheme:normal">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Aimeri Mobile Lab</title><link rel="stylesheet" href="style.css"></head>
+<body style="background:transparent;pointer-events:none">
+  <main id="overlay" hidden style="display:none">
+    <section class="window" role="dialog" aria-modal="true" aria-labelledby="heading">
+      <header class="top">
+        <div class="identity"><div class="mark" aria-hidden="true">A</div><div><p class="brand">AIMERI</p><h1 id="heading">RV Rentals</h1></div></div>
+        <div class="controls"><button id="refresh" class="icon-button" aria-label="Refresh" title="Refresh">↻</button><button id="close" class="icon-button" aria-label="Close" title="Close (Esc)">×</button></div>
+      </header>
+      <div class="body">
+        <div id="content"></div>
+        <div id="message" role="status" aria-live="polite" hidden></div>
+      </div>
+      <footer><span>Mobile Lab</span><span>ESC to close</span></footer>
+    </section>
+  </main>
+  <aside id="hud" hidden style="display:none" aria-live="polite">
+    <div class="hud-top"><span class="active-dot"></span><strong>Production active</strong><span id="hud-count"></span></div>
+    <div class="hud-progress"><div id="hud-fill"></div></div>
+    <div class="hud-foot"><span id="hud-time"></span><span>Press your stop key <kbd id="stop-key">X</kbd></span></div>
+  </aside>
+  <script src="app.js"></script>
+</body>
+</html>
