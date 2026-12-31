@@ -61,14 +61,6 @@ With multiple dealers, each one may define multiple spawn points. Each player ma
 - Set `RequireKeys = true` if rentals should fail and refund when no supported key grant succeeds. The default is false so installations without a key script can still rent; the client shows a key warning.
 - Provider exports differ by installed version. Check the grant/revoke and fuel initialization in your actual server.
 
-### Optional extensions
-
-Experience.Event and Dispatch.Event are your local server events. They are disabled by default and deliberately do not assume the API of a particular tablet, XP or dispatch resource. Configure the event names and register **server-local** handlers in your integration resource (do not expose them as network events). Payloads:
-- Experience: source, character ID, category, XP amount
-- Dispatch: source, vehicle coordinates, plate
-
-Dispatch has configurable probability and cooldown. Modify server/integrations.lua if your installed integration uses exports or needs a different payload.
-
 ## Security and persistence
 
 All charges, vehicle assignments, rental eligibility, return values, inventory requirements, elapsed production time, ingredient debits and output grants are computed on the server. The client requests actions only; there is no client-triggered grant/refund/completion event. The server validates character, network entity, routing bucket, vehicle model, seating, distance, operational state, available items, and appropriate ownership/group access. Per-source request locks and per-rental session locks guard against duplicate operations. The old unrestricted events are intentionally absent.
