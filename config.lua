@@ -61,12 +61,25 @@ Config.Production = {
     },
 }
 
+-- Roof smoke is synchronized for every nearby player. A random linger
+-- duration is selected by the server at the end of each cooking session.
+Config.Smoke = {
+    Enabled = true,
+    Asset = 'core',
+    Effect = 'ent_amb_smoke_general',
+    Scale = 1.5,
+    LingerMinSeconds = 30,
+    LingerMaxSeconds = 60,
+    RenderDistance = 150.0, -- meters; only for clients with the RV streamed in
+    RoofOffset = { x = 0.0, y = -0.6, z = 0.12 }, -- z is above model roof
+}
+
 Config.Interaction = {
     TargetDistance = 2.5,
     VehicleDistance = 4.0,
     DealerSpawnDistance = 85.0,
     DealerDespawnDistance = 110.0,
-    SeatEntryMs = 5000,
+    SeatEntryMs = 2500,
     OpenCommand = 'methvan', -- convenient when already in the correct seat; '' disables
     CancelKey = 'X',
 }

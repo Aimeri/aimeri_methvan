@@ -9,6 +9,12 @@ local function vec(x,y,z,w)
 end
 vector3,vector4=vec,vec
 dofile('config.lua')
+dofile('shared/smoke_config.lua')
+GlobalState={}
+local smokeKey='aimeri_methvan:smoke'
+local function smokeFor(net)
+    for _,entry in pairs(GlobalState[smokeKey] or {}) do if entry.net==net then return entry end end
+end
 local dealer=Config.Dealers[1]
 local current={[1]='char1',[2]='char2'}
 local inventories={[1]={black_money=2000,acetone=40,lithium=40,meth=0},[2]={black_money=2000,acetone=40,lithium=40,meth=0}}
@@ -94,6 +100,7 @@ AimeriBridge={
 }
 MethVanIntegrations={keysProvider=function() return 'none' end,fuelProvider=function() return 'native' end,
     giveKeys=function() return true end,removeKeys=function() end,cycle=function() end}
+dofile('server/smoke.lua')
 dofile('server/main.lua')
 advance(1)
 local cases=0
@@ -106,6 +113,7 @@ local function sit(src,e,seat)
 end
 check('nine local callback registrations',(function() local n=0;for _ in pairs(callbacks) do n=n+1 end;return n==9 end)())
 check('dealer preview',call('dealer',1,1).canRent)
+check('smoke registry starts empty',next(GlobalState[smokeKey])==nil)
 check('invalid dealer rejected',not call('rent',1,{id=1}).ok)
 ents[1].pos=vec(0,0,0)
 check('remote purchase rejected',not call('rent',1,1).ok)
@@ -141,17 +149,24 @@ check('table count rejected',not call('start',1,net,'repeat',{}).ok)
 check('beyond maximum rejected',not call('start',1,net,'repeat',max+1).ok)
 check('single mode rejects extra cooks',not call('start',1,net,'single',2).ok)
 check('invalid requests have not debited inventory',inventories[1].meth==0 and inventories[1].acetone==40)
+check('no smoke from rejected requests',smokeFor(net)==nil)
 local started=call('start',1,net,'repeat',5)
 check('production starts',started.ok and started.limit==5 and started.completed==0)
+check('authorized session publishes active smoke',smokeFor(net) and smokeFor(net).phase=='active')
+local smokeToken=smokeFor(net).token
 check('duplicate production denied',not call('start',1,net,'repeat',5).ok)
 advance(3000)
 check('no early payout',inventories[1].meth==0)
 ents[net].speed=10;advance(600);ents[net].speed=0
 check('moving cancels',inventories[1].meth==0 and call('lab',1,net).canStart)
+check('cancelled session leaves smoke lingering',smokeFor(net) and smokeFor(net).phase=='linger')
 check('production restarts',call('start',1,net,'repeat',5).ok)
+check('restarting during linger reuses the effect',smokeFor(net).phase=='active' and smokeFor(net).token==smokeToken)
 advance(Config.Production.DurationMs+600)
 check('exactly one timed batch',inventories[1].meth==1 and inventories[1].acetone==37 and inventories[1].lithium==39)
+check('repeat cycles keep continuous active smoke',smokeFor(net).phase=='active' and smokeFor(net).token==smokeToken)
 check('stop request',call('stop',1).ok)
+check('manual stop begins linger',smokeFor(net).phase=='linger')
 advance(12000)
 check('no post-stop payout',inventories[1].meth==1)
 check('production resumes',call('start',1,net,'repeat',5).ok)
@@ -173,13 +188,19 @@ local sync=call('sync',1)
 check('progress reflects one completed cook',sync.session and sync.session.completed==1 and sync.session.limit==2)
 advance(Config.Production.DurationMs+1500)
 check('repeat stops after two cooks',inventories[1].meth==before+2 and call('lab',1,net).canStart)
+check('normal completion begins linger',smokeFor(net).phase=='linger')
 advance(Config.Production.DurationMs*2)
 check('no extra payout after selected count',inventories[1].meth==before+2)
+check('lingering smoke lasts at least 20 seconds',smokeFor(net) and smokeFor(net).phase=='linger')
+advance(61000)
+check('lingering smoke clears within configured maximum',smokeFor(net)==nil)
 
 local singlePlan=call('start',1,net,'single',1)
 check('single mode accepted',singlePlan.ok and singlePlan.limit==1)
+check('new session after expiry publishes new token',smokeFor(net).phase=='active' and smokeFor(net).token~=smokeToken)
 advance(Config.Production.DurationMs*2+1200)
 check('single mode completes exactly once',inventories[1].meth==before+3 and call('lab',1,net).canStart)
+check('one cook mode lingers after completion',smokeFor(net).phase=='linger')
 
 -- Change the inventory after preview/start to mimic trading or other resource use.
 local saved= inventories[1].acetone
@@ -194,6 +215,7 @@ check('repeat plan starts with enough materials',call('start',1,net,'repeat',2).
 inventories[1].acetone=Config.Production.Ingredients[1].amount
 advance(Config.Production.DurationMs*2+1300)
 check('inventory loss stops after last affordable cook',inventories[1].meth==before+4 and not call('lab',1,net).active)
+check('failed next cycle leaves smoke lingering',smokeFor(net).phase=='linger')
 inventories[1].acetone=saved
 
 sit(1,nil)
@@ -206,7 +228,19 @@ sit(2,nil)
 carry=false
 local ret=call('return',1,1)
 check('return deletes before refund and records credit',ret.ok and not ret.paid and not DoesEntityExist(net) and inventories[1].black_money==1500)
+check('return clears smoke immediately',smokeFor(net)==nil)
 carry=true
 check('pending refund claimed',call('claim',1,1).claimed==1 and inventories[1].black_money==1750)
 check('duplicate refund impossible',not call('return',1,1).ok and call('claim',1,1).claimed==0 and inventories[1].black_money==1750)
+-- Validate smoke module cleanup with an entity removed outside the rental flow.
+local lost=CreateVehicleServerSetter(joaat(Config.Vehicle.Model),'automobile',0,0,0,0)
+local direct={entity=lost,net=lost}
+MethVanSmoke.start(direct)
+check('smoke module tracks a valid vehicle',smokeFor(lost)~=nil)
+DeleteEntity(lost);MethVanSmoke.tick(GetGameTimer())
+check('externally removed RV clears smoke',smokeFor(lost)==nil)
+local final=CreateVehicleServerSetter(joaat(Config.Vehicle.Model),'automobile',0,0,0,0)
+MethVanSmoke.start({entity=final,net=final})
+handlers.onResourceStop(GetCurrentResourceName())
+check('resource stop clears global smoke state',next(GlobalState[smokeKey])==nil)
 print(('All %d mock checks passed.'):format(cases))

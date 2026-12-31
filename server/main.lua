@@ -262,6 +262,7 @@ local function stopSession(r,message)
     session.active=false
     if actorSessions[session.src]==r then actorSessions[session.src]=nil end
     if not r.processing then r.session=nil end
+    if wasActive then MethVanSmoke.linger(r) end
     if wasActive and currentId(session.src)==session.cid then
         TriggerClientEvent('aimeri_methvan:client:productionStopped',session.src,message or 'Production stopped.',session.id)
     end
@@ -269,6 +270,7 @@ end
 
 local function forget(r,reason)
     stopSession(r,reason)
+    MethVanSmoke.clear(r)
     if r.net and byNet[r.net]==r then byNet[r.net]=nil end
     if rentals[r.cid]==r then rentals[r.cid]=nil end
     if currentId(r.src)==r.cid then TriggerClientEvent('aimeri_methvan:client:rentalChanged',r.src,false) end
@@ -535,6 +537,7 @@ local function startProduction(src,cid,net,mode,requested)
     local s={id=sessionSequence,src=src,cid=cid,active=true,nextAt=GetGameTimer()+P.DurationMs,
         total=0,completed=0,limit=requested}
     r.session=s; actorSessions[src]=r
+    MethVanSmoke.start(r)
     return ok({id=s.id,net=r.net,duration=P.DurationMs,total=0,completed=0,limit=s.limit})
 end
 
@@ -675,6 +678,7 @@ CreateThread(function()
                 end
             end
         end
+        MethVanSmoke.tick(now)
     end
 end)
 
@@ -735,6 +739,7 @@ AddEventHandler('aimeri_bridge:server:playerUnloaded',function(src) playerLeft(t
 AddEventHandler('onResourceStop',function(name)
     if name~=GetCurrentResourceName() then return end
     stopping=true
+    MethVanSmoke.shutdown()
     for _,r in pairs(rentals) do
         if r.session then r.session.active=false end
         if r.entity and DoesEntityExist(r.entity) then
@@ -744,4 +749,4 @@ AddEventHandler('onResourceStop',function(name)
     end
     if ledgerReady then persist() end
 end)
-log('v2.0.2 initialized. Local callback transport and server-controlled rental/production active.')
+log('v2.0.3 initialized. Local callback transport and server-controlled rental/production active.')
