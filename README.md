@@ -1,6 +1,6 @@
 # aimeri_methvan — v2.0.3
 
-A standalone FiveM roleplay resource, rebuilt from the original mobile RV rental and lab script. It uses the Aimeri Bridge for player identification, inventory, notifications, targeting and progress. The NUI is included locally; it does **not** need aimeri_tablet.
+A standalone FiveM roleplay resource, rebuilt from the original mobile RV rental and lab script. It uses the Aimeri Bridge for player identification, inventory, notifications, targeting and progress.
 
 ## v2.0.3 — Synchronized RV smoke
 
@@ -21,8 +21,6 @@ An older customized config.lua without Config.Smoke remains compatible: shared/s
 The lab defaults to Repeat with the maximum affordable number of in-game cooks. Use the left/right controls or enter a number directly, or select MAX to reset the quantity. One Cook runs exactly one cycle and locks the quantity field; switching back to Repeat restores your previous selection within the current maximum. The maximum is calculated by the server from all required inventory items and is refreshed when the menu opens or the player requests a refresh. A stale or excessive start request is rejected and the menu refreshed. The server validates materials and output capacity during each cycle and stops when the chosen quantity is complete. The HUD includes completed/selected cooks and total output. Setting Config.Production.Repeat to false now defaults the selector to One Cook instead of prohibiting repeat mode.
 
 ## v2.0.1 — NUI visibility hotfix
-
-The web document no longer uses a dark root color scheme or a full-screen dimming layer. Only the centered panel and compact production HUD can render. Both are explicitly hidden at document load, and client resource start releases focus and closes both views before player synchronization. The gameplay, bridge and configuration are otherwise unchanged.
 
 When updating from an earlier 2.0.x version, keep your edited config.lua; the Repeat setting now controls the default mode, and a missing Repeat value defaults to Repeat.
 
@@ -99,22 +97,3 @@ A local bridge import ensures the bridge export receiver is forwarded correctly.
 The recovery ledger is stored in this resource's server KVP. For a known rejected transaction, confirmed debits can be recovered at a dealer; a payout in flight at restart is marked uncertain, not automatically retried. Staff should inspect inventory history and the console for uncertain operations or a ledger error. Inventory provider calls are not a single database transaction: a server crash mid-batch or an export that throws after mutating inventory can still require manual reconciliation. Recovery credit storage is not a general persistent rental system.
 
 Active rentals and production sessions are in memory and do not survive a resource/server restart. Running rentals are deleted on a normal resource stop without an automatic return refund, so advise players to return vehicles before a restart. Disconnects receive the configurable grace period; abandoned or expired rentals are deleted without a return refund. This avoids automatic payouts for destroyed/abandoned vehicles. If reconnecting within grace, the same character may recover the existing rental via sync. If server crashes abruptly, staff should check for orphaned vehicles and reconcile affected rentals.
-
-## Verification
-
-- Lua 5.4 syntax validated for all Lua source.
-- JavaScript syntax validated with Node. NUI visibility and cook selector regression test (tests/nui_visibility.js) passed using a DOM mock; run with `node tests/nui_visibility.js`.
-- Server regression harness in tests/server_mock.lua: 69 checks using mocked FiveM natives, callback transport and inventory. Run from resource directory with `lua5.4 tests/server_mock.lua` (or `lua tests/server_mock.lua` on Lua 5.4).
-- The client smoke regression harness (tests/smoke_client_mock.lua) passes 18 simulated checks for local emission, synchronization, range, streaming, expiry, retries and cleanup. Run from the resource directory with `lua5.4 tests/smoke_client_mock.lua`.
-- The included harness is a simulation, not a live FXServer test. The final NUI has not been visually rendered in a browser in this environment. 
-
-Live smoke test on your test city:
-
-1. Start dependencies, then aimeri_methvan; confirm no import/callback errors.
-2. Target the dealer with a sufficient in-game balance; ensure NUI opens and Esc closes.
-3. Rent and confirm the exact payment, networked RV, plate, keys, fuel and target.
-4. Move the RV away from the spawn to verify another rental can use it. Confirm duplicate rental or occupied spawn is rejected before charging.
-5. Target the RV, enter the back seat, verify the lab NUI, and finish a cycle. Stop with the configured key and confirm no additional reward arrives.
-6. Try driving, exiting, dying, exhausting inputs and a full inventory during production.
-7. Try returning far from the dealer and with an occupant; neither should pay. Park within the return area and exit; verify refund once.
-8. Verify smoke with a second nearby player, including someone who approaches while cooking or within the linger interval; stop cooking and time the linger. Test disconnect/reconnect and resource stop cleanup. For shared access, test with a second player.
